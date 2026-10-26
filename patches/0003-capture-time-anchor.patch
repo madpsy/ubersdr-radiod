@@ -61,8 +61,9 @@ HOW
   buffering, the last USB packet in flight, A/D pipeline), estimated at 50-300 us.
   It belongs to the front end, so rx888.c takes capture-latency (seconds, in the
   [rx888] section; either sign, clamped to +/-1 s) off every arrival time before
-  capture_note() sees it.  It defaults to 0 until measured: ubersdr-ntp's class
-  delta (radio consensus minus a GPS-fed stratum 1 server) measures it.
+  capture_note() sees it.  It defaults to 350 us, from ubersdr-ntp's class delta
+  (radio consensus minus GPS-fed stratum 1 servers): -0.30 ms over 12.9 h on one
+  host, -0.38 ms over a day on another; set it per host to refine.
 
 WHY CONFIG OR UBERSDR CANNOT DO THIS
   Only radiod sees the moment samples arrive and knows which input sample each
@@ -418,7 +419,7 @@ index adcddb3f..4f4355b0 100644
    "atten",                  // fixed attenuator gain, dB. Either -10 or +10 is interprepted as 10 dB of attenuation
    "blank",                  // ad-hoc impulse noise blanker for DG8NGN
    "cached",
-+  "capture-latency",        // UberSDR: RX888 latency (sec) taken off capture times, + or -, clamped to +/-1; default 0
++  "capture-latency",        // UberSDR: RX888 latency (sec) taken off capture times, + or -, clamped to +/-1; default 0.00035
    "clock-rate-log",         // Log measured sample rate every minute even when within tolerance
    "clock-step-logging",     // Master enable for the RX888 sample-loss/offset-step monitor (default off)
    "clock-step-threshold",   // |RTP<->GPS offset move| (sec) over an interval to log as sample loss; default 0.05
@@ -430,11 +431,11 @@ index adcddb3f..4f4355b0 100644
 +  // which the capture anchor's floor of arrivals cannot see: the A/D pipeline,
 +  // the FX3's buffering, the last USB packet of a transfer in flight.  Even the
 +  // quickest transfer arrives this much after its last sample was taken, so it
-+  // comes off every arrival time.  Estimated at 50-300 us; 0 until measured
-+  // against a GPS reference (ubersdr-ntp's radio-minus-NTP class delta measures
++  // comes off every arrival time.  Defaults to 350 us, measured on two hosts
++  // against GPS references (ubersdr-ntp's radio-minus-NTP class delta measures
 +  // it).  Positive makes capture times earlier, negative later
 +  {
-+    double latency = config_getdouble(dictionary, section, "capture-latency", 0); // seconds
++    double latency = config_getdouble(dictionary, section, "capture-latency", 0.00035); // seconds
 +    if(!isfinite(latency)){
 +      fprintf(stderr,"Invalid capture-latency, using 0\n");
 +      latency = 0;
