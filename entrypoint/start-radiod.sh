@@ -21,13 +21,36 @@ RX888_SETTLE_SECONDS=10
 
 # ---------------------------------------------------------------------------
 # 1. Initialise the config volume from templates if it is empty
+#
+# The template follows the front end, which the installer chooses once:
+#   RADIOD_FRONTEND  rx888 (the default) or hl2
+#   HL2_ADDRESS      with hl2: the radio's address, written into [hl2]
+# Both are read only here, when the volume is empty: an existing config is
+# never replaced, so changing them later has no effect.
 # ---------------------------------------------------------------------------
 if [ ! -f "$DEFAULT_CONFIG" ]; then
-    echo "Initializing config directory from templates..."
+    FRONTEND=$(echo "${RADIOD_FRONTEND:-rx888}" | tr '[:upper:]' '[:lower:]')
+    case "$FRONTEND" in
+        rx888) TEMPLATE="$TEMPLATE_DIR/radiod@ubersdr.conf" ;;
+        hl2)   TEMPLATE="$TEMPLATE_DIR/radiod@ubersdr-hl2.conf" ;;
+        *)     echo "ERROR: RADIOD_FRONTEND=$RADIOD_FRONTEND: expected rx888 or hl2. Nothing was written." >&2
+               exit 1 ;;
+    esac
+    if [ -n "${HL2_ADDRESS:-}" ] && [ "$FRONTEND" = hl2 ] && \
+       ! echo "$HL2_ADDRESS" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.:-]*$'; then
+        echo "ERROR: HL2_ADDRESS=$HL2_ADDRESS is not an address or host name. Nothing was written." >&2
+        exit 1
+    fi
+    echo "Initializing config directory from templates ($FRONTEND)..."
     mkdir -p "$CONFIG_DIR/examples"
     cp -r /usr/local/share/ka9q-radio/examples/* "$CONFIG_DIR/examples/" 2>/dev/null || true
-    cp "$TEMPLATE_DIR/radiod@ubersdr.conf" "$DEFAULT_CONFIG"
-    echo "Config directory initialized with default ubersdr configuration"
+    cp "$TEMPLATE" "$DEFAULT_CONFIG.new"
+    if [ "$FRONTEND" = hl2 ] && [ -n "${HL2_ADDRESS:-}" ]; then
+        sed -i "s|^#address = [^ ]*|address = $HL2_ADDRESS|" "$DEFAULT_CONFIG.new"
+        echo "HL2 address $HL2_ADDRESS"
+    fi
+    mv "$DEFAULT_CONFIG.new" "$DEFAULT_CONFIG"
+    echo "Config directory initialized with the $FRONTEND ubersdr configuration"
 else
     echo "Using existing configuration from persistent volume"
 fi

@@ -17,7 +17,8 @@ VERSION                       release number published alongside :latest
 sync-upstream.sh              keeps upstream/ (untracked) at the pinned commit
 Dockerfile                    two-stage build: fetch + compile, then a slim runtime
 build.sh                      buildx wrapper (multi-arch, pin management)
-config/radiod@ubersdr.conf    seeded into the config volume on first run
+config/radiod@ubersdr.conf    seeded into the config volume on first run (RX888)
+config/radiod@ubersdr-hl2.conf    the same for a Hermes-Lite 2 (RADIOD_FRONTEND=hl2)
 config/presets.conf           baked to /etc/radio/presets.conf, overrides upstream's
 entrypoint/start-radiod.sh    config migration, rx888 firmware, multicast, exec radiod
 entrypoint/*.py              background helpers the UberSDR admin panel reads
@@ -134,7 +135,8 @@ prints the checklist worth walking before shipping a bump.
 
 ## What the entrypoint does
 
-1. Seeds `/etc/ka9q-radio` from the packaged template on first run.
+1. Seeds `/etc/ka9q-radio` from the packaged template on first run: the RX888
+   one, or with `RADIOD_FRONTEND=hl2` the Hermes-Lite 2 one (see Configuration).
 2. **Migrates legacy config in place.** That directory is a persistent volume:
    seeded once, never updated, so an existing deployment still holds old syntax
    and no operator can be expected to know it moved. Handled automatically:
@@ -165,6 +167,19 @@ prints the checklist worth walking before shipping a bump.
 **`config/radiod@ubersdr.conf`** is a template. It is copied into the config
 volume on first run and is editable after that, including through the UberSDR
 admin panel.
+
+**`config/radiod@ubersdr-hl2.conf`** is its counterpart for a Hermes-Lite 2. The
+front end is chosen once, at install, by the container's environment:
+
+| variable | |
+|---|---|
+| `RADIOD_FRONTEND` | `rx888` (the default) or `hl2`: which template seeds the volume |
+| `HL2_ADDRESS` | with `hl2`: the radio's address, written into `[hl2]` (without it the driver looks for the radio by broadcast) |
+
+Both are read only when the volume is empty. An existing config is never
+replaced, so setting them later changes nothing, and an install without them
+gets the RX888 config as before. An unknown front end or a malformed address
+stops the container before anything is written.
 
 **`config/presets.conf`** is not. It is baked to `/etc/radio/presets.conf`, which
 radiod's `dist_path()` checks before its own packaged copy — so it overrides
@@ -199,8 +214,9 @@ a driver uses radiod's structures directly. It is a single file built by
 upstream's own `%.so: %.o` rule, so no patch is involved. `ENABLE_HL2=0` leaves
 it out. The image records it in `/usr/local/share/ka9q-radio/EXTRA_DRIVERS`
 (next to `APPLIED_PATCHES`). To move it, put the new hermeslite2 commit SHA in
-`HL2_REF`. The `[hl2]` section in `config/radiod@ubersdr.conf` shows its keys;
-hermeslite2's `radiod/README.md` has the rest (networking, CPU).
+`HL2_REF`. `config/radiod@ubersdr-hl2.conf` is the config for it, seeded with
+`RADIOD_FRONTEND=hl2`; hermeslite2's `radiod/README.md` has the rest of its keys
+and the networking and CPU notes.
 
 ## Related
 

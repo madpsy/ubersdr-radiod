@@ -204,9 +204,11 @@ RUN ldconfig \
 # UberSDR bugs.  Change it here, in version control, and rebuild.
 COPY config/presets.conf /etc/radio/presets.conf
 
-# The radiod config template.  Seeded into the /etc/ka9q-radio volume on first
-# run by the entrypoint, which is also where it can be edited afterwards.
+# The radiod config templates, one per front end.  The entrypoint seeds the
+# /etc/ka9q-radio volume on first run from the one RADIOD_FRONTEND names (rx888,
+# the default, or hl2); it is edited there afterwards.
 COPY config/radiod@ubersdr.conf /usr/local/share/ka9q-radio/ubersdr/radiod@ubersdr.conf
+COPY config/radiod@ubersdr-hl2.conf /usr/local/share/ka9q-radio/ubersdr/radiod@ubersdr-hl2.conf
 
 COPY entrypoint/start-radiod.sh /usr/local/bin/start-radiod.sh
 COPY entrypoint/restart-watcher.py /usr/local/lib/ubersdr-radiod/restart-watcher.py
