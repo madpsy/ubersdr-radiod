@@ -103,6 +103,11 @@ fi
 
 BUILD_ARGS=(--build-arg "UPSTREAM_REF=$REF" --build-arg "UPSTREAM_REPO=$UPSTREAM_REPO")
 
+# The Hermes-Lite 2 driver comes from hermeslite2 at the commit in HL2_REF.
+HL2_REF_VALUE=$(tr -d '[:space:]' < HL2_REF)
+[ -n "$HL2_REF_VALUE" ] || { echo "HL2_REF is empty" >&2; exit 1; }
+BUILD_ARGS+=(--build-arg "HL2_REF=$HL2_REF_VALUE")
+
 # A docker-container builder is required for multi-platform builds: the default
 # "docker" driver can only produce the host architecture.  --bootstrap starts the
 # BuildKit container up front, and current BuildKit images ship their own QEMU

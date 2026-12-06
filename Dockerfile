@@ -81,6 +81,30 @@ RUN set -e; \
     done; \
     if [ ! -s /build/APPLIED_PATCHES ]; then echo "(none)" > /build/APPLIED_PATCHES; fi
 
+# Front end drivers kept outside upstream, compiled against this same patched
+# tree: a driver uses radiod's structures directly, so it has to be built with
+# the radiod that loads it.  Upstream's generic "%.so: %.o" rule builds a
+# single-file driver dropped into src/, so neither upstream's Makefile nor a
+# patch is touched.
+#
+# hl2: the Hermes-Lite 2 running the kiwi-offload gateware, from hermeslite2's
+# radiod/hl2.c, pinned by HL2_REF (a commit SHA, like UPSTREAM_REF).
+ARG ENABLE_HL2=1
+ARG HL2_REPO=https://github.com/madpsy/hermeslite2.git
+ARG HL2_REF=main
+RUN set -e; \
+    : > /build/EXTRA_DRIVERS; \
+    if [ "${ENABLE_HL2}" = 1 ]; then \
+      git init -q /build/hermeslite2; \
+      git -C /build/hermeslite2 remote add origin "${HL2_REPO}"; \
+      git -C /build/hermeslite2 fetch -q --depth 1 origin "${HL2_REF}"; \
+      git -C /build/hermeslite2 checkout -q FETCH_HEAD; \
+      cp /build/hermeslite2/radiod/hl2.c /build/ka9q-radio/src/hl2.c; \
+      echo "hl2.so hermeslite2 $(git -C /build/hermeslite2 rev-parse HEAD)" >> /build/EXTRA_DRIVERS; \
+      echo "hl2 driver from hermeslite2 ${HL2_REF} ($(git -C /build/hermeslite2 rev-parse HEAD))"; \
+    fi; \
+    if [ ! -s /build/EXTRA_DRIVERS ]; then echo "(none)" > /build/EXTRA_DRIVERS; fi
+
 WORKDIR /build/ka9q-radio
 
 # DEB_BUILD_ARCH is upstream's "this is a package build, skip local-install side
@@ -99,7 +123,8 @@ RUN make -C src -j"$(nproc)" \
       ENABLE_FUNCUBE=${ENABLE_FUNCUBE} ENABLE_HACKRF=${ENABLE_HACKRF} \
       ENABLE_HYDRASDR=${ENABLE_HYDRASDR} ENABLE_RTLSDR=${ENABLE_RTLSDR} \
       ENABLE_RX888=${ENABLE_RX888} ENABLE_SDRPLAY=${ENABLE_SDRPLAY} \
-      ENABLE_SIG_GEN=${ENABLE_SIG_GEN} NATIVE=0
+      ENABLE_SIG_GEN=${ENABLE_SIG_GEN} NATIVE=0 \
+ && if [ "${ENABLE_HL2}" = 1 ]; then make -C src NATIVE=0 hl2.so; fi
 
 # Install only what the container needs: binaries and driver plugins (src),
 # presets.conf plus the rx888 FX3 firmware images (share), and upstream's
@@ -114,6 +139,7 @@ RUN mkdir -p /etc/radio \
       ENABLE_HYDRASDR=${ENABLE_HYDRASDR} ENABLE_RTLSDR=${ENABLE_RTLSDR} \
       ENABLE_RX888=${ENABLE_RX888} ENABLE_SDRPLAY=${ENABLE_SDRPLAY} \
       ENABLE_SIG_GEN=${ENABLE_SIG_GEN} NATIVE=0 \
+ && if [ "${ENABLE_HL2}" = 1 ]; then install -m 755 src/hl2.so /usr/local/lib/ka9q-radio/hl2.so; fi \
  && make -C share install \
  && make -C config install
 
@@ -161,6 +187,8 @@ COPY --from=builder /build/UPSTREAM_SHA /usr/local/share/ka9q-radio/UPSTREAM_SHA
 # Which local patches this image carries, so a running container can answer that
 # without anyone guessing from the tag.
 COPY --from=builder /build/APPLIED_PATCHES /usr/local/share/ka9q-radio/APPLIED_PATCHES
+# ...and which out-of-tree drivers, from which commit.
+COPY --from=builder /build/EXTRA_DRIVERS /usr/local/share/ka9q-radio/EXTRA_DRIVERS
 
 RUN ldconfig \
  && ln -sf /usr/local/lib/ka9q-radio/*.so /usr/local/lib/ 2>/dev/null || true

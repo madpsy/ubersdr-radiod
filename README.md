@@ -12,6 +12,7 @@ changes have either been absorbed upstream or moved into UberSDR itself.
 
 ```
 UPSTREAM_REF                  upstream commit this image is pinned to
+HL2_REF                       hermeslite2 commit the hl2 driver is built from
 VERSION                       release number published alongside :latest
 sync-upstream.sh              keeps upstream/ (untracked) at the pinned commit
 Dockerfile                    two-stage build: fetch + compile, then a slim runtime
@@ -190,6 +191,16 @@ bladerf, funcube, hackrf, rtlsdr, rx888 and sig_gen are on. `fobos` and
 ```sh
 docker buildx build --build-arg ENABLE_BLADERF=0 ...
 ```
+
+**hl2** (the Hermes-Lite 2) is not in upstream. Its driver is `radiod/hl2.c` in
+[hermeslite2](https://github.com/madpsy/hermeslite2/tree/main/radiod), fetched
+at the commit in `HL2_REF` and compiled against this same patched tree, because
+a driver uses radiod's structures directly. It is a single file built by
+upstream's own `%.so: %.o` rule, so no patch is involved. `ENABLE_HL2=0` leaves
+it out. The image records it in `/usr/local/share/ka9q-radio/EXTRA_DRIVERS`
+(next to `APPLIED_PATCHES`). To move it, put the new hermeslite2 commit SHA in
+`HL2_REF`. The `[hl2]` section in `config/radiod@ubersdr.conf` shows its keys;
+hermeslite2's `radiod/README.md` has the rest (networking, CPU).
 
 ## Related
 
