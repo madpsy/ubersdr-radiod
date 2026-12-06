@@ -2,6 +2,7 @@
 # Entrypoint for the UberSDR radiod container.
 #
 # Responsibilities, in order:
+#   0. Refuse a CPU without AVX2 on amd64
 #   1. Seed the persistent config volume from the packaged template on first run
 #   2. Migrate any legacy config in that volume to current ka9q-radio syntax
 #   3. Load FX3 firmware into an unprogrammed RX888
@@ -18,6 +19,18 @@ TRIGGER_DIR=/var/run/restart-trigger
 RX888_BOOT=/usr/local/sbin/rx888_boot
 RX888_BOOTFILE_CONF=/etc/radio/rx888_bootfile.conf
 RX888_SETTLE_SECONDS=10
+
+# ---------------------------------------------------------------------------
+# 0. The amd64 image is built for x86-64-v3 (AVX2, FMA): on a CPU without AVX2
+#    radiod would die at once with an illegal instruction. Say so instead, and
+#    stay up without radiod (the health check reports it) rather than restarting
+#    in a loop.
+# ---------------------------------------------------------------------------
+if [ "$(uname -m)" = x86_64 ] && ! grep -qw avx2 /proc/cpuinfo; then
+    echo "ERROR: this ka9q-radio image needs a CPU with AVX2 (x86-64-v3)." >&2
+    echo "       This CPU ($(sed -n 's/^model name[^:]*: //p' /proc/cpuinfo | head -1)) has no AVX2: radiod cannot run on it." >&2
+    exec sleep infinity
+fi
 
 # ---------------------------------------------------------------------------
 # 1. Initialise the config volume from templates if it is empty

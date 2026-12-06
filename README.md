@@ -34,6 +34,15 @@ patches/                      empty by design; see patches/README.md
 ./build.sh --latest --push             # publish the VERSION number and move :latest to it
 ```
 
+### CPU targets
+
+On amd64 radiod and the hl2 driver are compiled for **x86-64-v3** (AVX2, FMA): the
+image needs a CPU with AVX2, as UberSDR's install-hub.sh has long required, and its
+entrypoint says so and stays idle on one without. On arm64 they are compiled for
+the ARMv8-A baseline (NEON). FFTW stays Ubuntu's package on purpose: wisdom loads
+only into the FFTW build that generated it, so changing the library would leave
+every instance's wisdom, and the community catalog's, unreadable.
+
 ### Image name and the `latest` tag
 
 Images publish to **`madpsy/ka9q-radio`** — the same Docker Hub repository the

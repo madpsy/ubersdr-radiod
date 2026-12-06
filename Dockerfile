@@ -10,6 +10,7 @@
 FROM ubuntu:24.04 AS builder
 
 ENV DEBIAN_FRONTEND=noninteractive
+ARG TARGETARCH
 
 # Build dependencies, taken from upstream's own debian/control Build-Depends.
 # libfobos-dev and libhydrasdr-dev are not packaged for Ubuntu 24.04, so those
@@ -115,24 +116,27 @@ ENV DEB_BUILD_ARCH=container
 
 # NATIVE=0: upstream's src/Makefile defaults to -march=native, which would tune
 # the binaries to whichever machine runs the build (or to QEMU's idea of a CPU for
-# arm64) and SIGILL on the hosts that pull the image.
+# arm64) and SIGILL on the hosts that pull the image.  Instead ARCHOPTS names a
+# fixed target: x86-64-v3 (AVX2, FMA) on amd64, the ARMv8-A baseline (NEON) on arm64.
 
-RUN make -C src -j"$(nproc)" \
+RUN ARCHOPTS=$([ "${TARGETARCH}" = amd64 ] && echo -march=x86-64-v3); \
+    make -C src -j"$(nproc)" ARCHOPTS="${ARCHOPTS}" \
       ENABLE_AIRSPY=${ENABLE_AIRSPY} ENABLE_AIRSPYHF=${ENABLE_AIRSPYHF} \
       ENABLE_BLADERF=${ENABLE_BLADERF} ENABLE_FOBOS=${ENABLE_FOBOS} \
       ENABLE_FUNCUBE=${ENABLE_FUNCUBE} ENABLE_HACKRF=${ENABLE_HACKRF} \
       ENABLE_HYDRASDR=${ENABLE_HYDRASDR} ENABLE_RTLSDR=${ENABLE_RTLSDR} \
       ENABLE_RX888=${ENABLE_RX888} ENABLE_SDRPLAY=${ENABLE_SDRPLAY} \
       ENABLE_SIG_GEN=${ENABLE_SIG_GEN} NATIVE=0 \
- && if [ "${ENABLE_HL2}" = 1 ]; then make -C src NATIVE=0 hl2.so; fi
+ && if [ "${ENABLE_HL2}" = 1 ]; then make -C src NATIVE=0 ARCHOPTS="${ARCHOPTS}" hl2.so; fi
 
 # Install only what the container needs: binaries and driver plugins (src),
 # presets.conf plus the rx888 FX3 firmware images (share), and upstream's
 # example configs (config).  Skips service units, udev rules, man pages, cron
 # jobs and the hfdl tree, none of which mean anything in a container.
 # config/Makefile does not create /etc/radio, so do it first.
-RUN mkdir -p /etc/radio \
- && make -C src install \
+RUN ARCHOPTS=$([ "${TARGETARCH}" = amd64 ] && echo -march=x86-64-v3); \
+    mkdir -p /etc/radio \
+ && make -C src install ARCHOPTS="${ARCHOPTS}" \
       ENABLE_AIRSPY=${ENABLE_AIRSPY} ENABLE_AIRSPYHF=${ENABLE_AIRSPYHF} \
       ENABLE_BLADERF=${ENABLE_BLADERF} ENABLE_FOBOS=${ENABLE_FOBOS} \
       ENABLE_FUNCUBE=${ENABLE_FUNCUBE} ENABLE_HACKRF=${ENABLE_HACKRF} \
