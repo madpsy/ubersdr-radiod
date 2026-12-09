@@ -225,7 +225,9 @@ it out. The image records it in `/usr/local/share/ka9q-radio/EXTRA_DRIVERS`
 (next to `APPLIED_PATCHES`). To move it, put the new hermeslite2 commit SHA in
 `HL2_REF`. `config/radiod@ubersdr-hl2.conf` is the config for it, seeded with
 `RADIOD_FRONTEND=hl2`; hermeslite2's `radiod/README.md` has the rest of its keys
-and the networking and CPU notes.
+and the networking and CPU notes. The template's `[hl2]` section lists the usual
+keys commented out, among them `filter = hpf` for a radio with an N2ADR filter
+board (its receive high-pass filter keeps medium wave out of the ADC).
 
 ## Related
 
