@@ -19,6 +19,8 @@ Dockerfile                    two-stage build: fetch + compile, then a slim runt
 build.sh                      buildx wrapper (multi-arch, pin management)
 config/radiod@ubersdr.conf    seeded into the config volume on first run (RX888)
 config/radiod@ubersdr-hl2.conf    the same for a Hermes-Lite 2 (RADIOD_FRONTEND=hl2)
+config/radiod@ubersdr-web888.conf    the same for a Web-888 (RADIOD_FRONTEND=web888)
+drivers/web888.c              the web888 driver, copied from kiwi-offload; see drivers/README.md
 config/presets.conf           baked to /etc/radio/presets.conf, overrides upstream's
 entrypoint/start-radiod.sh    config migration, rx888 firmware, multicast, exec radiod
 entrypoint/*.py              background helpers the UberSDR admin panel reads
@@ -36,7 +38,7 @@ patches/                      empty by design; see patches/README.md
 
 ### CPU targets
 
-On amd64 radiod and the hl2 driver are compiled for **x86-64-v3** (AVX2, FMA): the
+On amd64 radiod and the hl2 and web888 drivers are compiled for **x86-64-v3** (AVX2, FMA): the
 image needs a CPU with AVX2, as UberSDR's install-hub.sh has long required, and its
 entrypoint says so and stays idle on one without. On arm64 they are compiled for
 the ARMv8-A baseline (NEON). FFTW stays Ubuntu's package on purpose: wisdom loads
@@ -145,7 +147,8 @@ prints the checklist worth walking before shipping a bump.
 ## What the entrypoint does
 
 1. Seeds `/etc/ka9q-radio` from the packaged template on first run: the RX888
-   one, or with `RADIOD_FRONTEND=hl2` the Hermes-Lite 2 one (see Configuration).
+   one, or with `RADIOD_FRONTEND=hl2` or `web888` the Hermes-Lite 2 or Web-888
+   one (see Configuration).
 2. **Migrates legacy config in place.** That directory is a persistent volume:
    seeded once, never updated, so an existing deployment still holds old syntax
    and no operator can be expected to know it moved. Handled automatically:
@@ -177,15 +180,17 @@ prints the checklist worth walking before shipping a bump.
 volume on first run and is editable after that, including through the UberSDR
 admin panel.
 
-**`config/radiod@ubersdr-hl2.conf`** is its counterpart for a Hermes-Lite 2. The
-front end is chosen once, at install, by the container's environment:
+**`config/radiod@ubersdr-hl2.conf`** is its counterpart for a Hermes-Lite 2, and
+**`config/radiod@ubersdr-web888.conf`** for a Web-888. The front end is chosen
+once, at install, by the container's environment:
 
 | variable | |
 |---|---|
-| `RADIOD_FRONTEND` | `rx888` (the default) or `hl2`: which template seeds the volume |
+| `RADIOD_FRONTEND` | `rx888` (the default), `hl2` or `web888`: which template seeds the volume |
 | `HL2_ADDRESS` | with `hl2`: the radio's address, written into `[hl2]` (without it the driver looks for the radio by broadcast) |
+| `WEB888_ADDRESS` | with `web888`: its address, written into `[web888]` (without it `169.254.88.88`, which a Web-888 gives itself with no DHCP server) |
 
-Both are read only when the volume is empty. An existing config is never
+They are read only when the volume is empty. An existing config is never
 replaced, so setting them later changes nothing, and an install without them
 gets the RX888 config as before. An unknown front end or a malformed address
 stops the container before anything is written.
@@ -228,6 +233,17 @@ it out. The image records it in `/usr/local/share/ka9q-radio/EXTRA_DRIVERS`
 and the networking and CPU notes. The template's `[hl2]` section lists the usual
 keys commented out, among them `filter = hpf` for a radio with an N2ADR filter
 board (its receive high-pass filter keeps medium wave out of the ADC).
+
+**web888** (a Web-888 running [kiwi-offload](https://github.com/madpsy/kiwi-offload#web-888)
+from its [SD card image](https://github.com/madpsy/kiwi-offload/releases/tag/web888-card))
+is not in upstream either. Its driver is `drivers/web888.c`, a copy of kiwi-offload's
+(`drivers/README.md` says why it is copied), built the same way; `ENABLE_WEB888=0`
+leaves it out. It gives radiod 0-32.4 MHz at 64.8 MS/s, an RX888's rate, so the
+FFT and its wisdom are an RX888's. `config/radiod@ubersdr-web888.conf` is its
+config, and kiwi-offload's `radiod/README.md` has the rest of its keys. The stream
+is about 930 Mbit/s: the Web-888 needs a network port of its own, reached over a
+macvlan network or host networking, not through Docker's bridge, whose address
+translation does not let the stream back in.
 
 ## Related
 

@@ -1,6 +1,6 @@
 # The build context is this whole directory, so anything big and irrelevant here
 # is uploaded to the builder on every build.  The Dockerfile fetches upstream
-# itself and only COPYs config/, entrypoint/ and patches/.
+# itself and only COPYs config/, drivers/, entrypoint/ and patches/.
 upstream/
 .git/
 .trunk/

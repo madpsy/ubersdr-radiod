@@ -93,6 +93,10 @@ RUN set -e; \
 ARG ENABLE_HL2=1
 ARG HL2_REPO=https://github.com/madpsy/hermeslite2.git
 ARG HL2_REF=main
+# web888: the Web-888 running kiwi-offload, in its whole-band mode.  Kept in
+# drivers/ rather than fetched at a pinned commit; see drivers/README.md.
+ARG ENABLE_WEB888=1
+COPY drivers/ /build/drivers/
 RUN set -e; \
     : > /build/EXTRA_DRIVERS; \
     if [ "${ENABLE_HL2}" = 1 ]; then \
@@ -103,6 +107,10 @@ RUN set -e; \
       cp /build/hermeslite2/radiod/hl2.c /build/ka9q-radio/src/hl2.c; \
       echo "hl2.so hermeslite2 $(git -C /build/hermeslite2 rev-parse HEAD)" >> /build/EXTRA_DRIVERS; \
       echo "hl2 driver from hermeslite2 ${HL2_REF} ($(git -C /build/hermeslite2 rev-parse HEAD))"; \
+    fi; \
+    if [ "${ENABLE_WEB888}" = 1 ]; then \
+      cp /build/drivers/web888.c /build/ka9q-radio/src/web888.c; \
+      echo "web888.so kiwi-offload radiod/web888.c sha256 $(sha256sum /build/drivers/web888.c | cut -d' ' -f1)" >> /build/EXTRA_DRIVERS; \
     fi; \
     if [ ! -s /build/EXTRA_DRIVERS ]; then echo "(none)" > /build/EXTRA_DRIVERS; fi
 
@@ -127,7 +135,8 @@ RUN ARCHOPTS=$([ "${TARGETARCH}" = amd64 ] && echo -march=x86-64-v3); \
       ENABLE_HYDRASDR=${ENABLE_HYDRASDR} ENABLE_RTLSDR=${ENABLE_RTLSDR} \
       ENABLE_RX888=${ENABLE_RX888} ENABLE_SDRPLAY=${ENABLE_SDRPLAY} \
       ENABLE_SIG_GEN=${ENABLE_SIG_GEN} NATIVE=0 \
- && if [ "${ENABLE_HL2}" = 1 ]; then make -C src NATIVE=0 ARCHOPTS="${ARCHOPTS}" hl2.so; fi
+ && if [ "${ENABLE_HL2}" = 1 ]; then make -C src NATIVE=0 ARCHOPTS="${ARCHOPTS}" hl2.so; fi \
+ && if [ "${ENABLE_WEB888}" = 1 ]; then make -C src NATIVE=0 ARCHOPTS="${ARCHOPTS}" web888.so; fi
 
 # Install only what the container needs: binaries and driver plugins (src),
 # presets.conf plus the rx888 FX3 firmware images (share), and upstream's
@@ -144,6 +153,7 @@ RUN ARCHOPTS=$([ "${TARGETARCH}" = amd64 ] && echo -march=x86-64-v3); \
       ENABLE_RX888=${ENABLE_RX888} ENABLE_SDRPLAY=${ENABLE_SDRPLAY} \
       ENABLE_SIG_GEN=${ENABLE_SIG_GEN} NATIVE=0 \
  && if [ "${ENABLE_HL2}" = 1 ]; then install -m 755 src/hl2.so /usr/local/lib/ka9q-radio/hl2.so; fi \
+ && if [ "${ENABLE_WEB888}" = 1 ]; then install -m 755 src/web888.so /usr/local/lib/ka9q-radio/web888.so; fi \
  && make -C share install \
  && make -C config install
 
@@ -210,9 +220,10 @@ COPY config/presets.conf /etc/radio/presets.conf
 
 # The radiod config templates, one per front end.  The entrypoint seeds the
 # /etc/ka9q-radio volume on first run from the one RADIOD_FRONTEND names (rx888,
-# the default, or hl2); it is edited there afterwards.
+# the default, hl2 or web888); it is edited there afterwards.
 COPY config/radiod@ubersdr.conf /usr/local/share/ka9q-radio/ubersdr/radiod@ubersdr.conf
 COPY config/radiod@ubersdr-hl2.conf /usr/local/share/ka9q-radio/ubersdr/radiod@ubersdr-hl2.conf
+COPY config/radiod@ubersdr-web888.conf /usr/local/share/ka9q-radio/ubersdr/radiod@ubersdr-web888.conf
 
 COPY entrypoint/start-radiod.sh /usr/local/bin/start-radiod.sh
 COPY entrypoint/restart-watcher.py /usr/local/lib/ubersdr-radiod/restart-watcher.py

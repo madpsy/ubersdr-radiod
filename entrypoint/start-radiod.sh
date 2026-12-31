@@ -36,9 +36,11 @@ fi
 # 1. Initialise the config volume from templates if it is empty
 #
 # The template follows the front end, which the installer chooses once:
-#   RADIOD_FRONTEND  rx888 (the default) or hl2
+#   RADIOD_FRONTEND  rx888 (the default), hl2 or web888
 #   HL2_ADDRESS      with hl2: the radio's address, written into [hl2]
-# Both are read only here, when the volume is empty: an existing config is
+#   WEB888_ADDRESS   with web888: its address, written into [web888] (without it,
+#                    169.254.88.88, which it gives itself with no DHCP server)
+# They are read only here, when the volume is empty: an existing config is
 # never replaced, so changing them later has no effect.
 # ---------------------------------------------------------------------------
 if [ ! -f "$DEFAULT_CONFIG" ]; then
@@ -46,12 +48,18 @@ if [ ! -f "$DEFAULT_CONFIG" ]; then
     case "$FRONTEND" in
         rx888) TEMPLATE="$TEMPLATE_DIR/radiod@ubersdr.conf" ;;
         hl2)   TEMPLATE="$TEMPLATE_DIR/radiod@ubersdr-hl2.conf" ;;
-        *)     echo "ERROR: RADIOD_FRONTEND=$RADIOD_FRONTEND: expected rx888 or hl2. Nothing was written." >&2
+        web888) TEMPLATE="$TEMPLATE_DIR/radiod@ubersdr-web888.conf" ;;
+        *)     echo "ERROR: RADIOD_FRONTEND=$RADIOD_FRONTEND: expected rx888, hl2 or web888. Nothing was written." >&2
                exit 1 ;;
     esac
     if [ -n "${HL2_ADDRESS:-}" ] && [ "$FRONTEND" = hl2 ] && \
        ! echo "$HL2_ADDRESS" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.:-]*$'; then
         echo "ERROR: HL2_ADDRESS=$HL2_ADDRESS is not an address or host name. Nothing was written." >&2
+        exit 1
+    fi
+    if [ -n "${WEB888_ADDRESS:-}" ] && [ "$FRONTEND" = web888 ] && \
+       ! echo "$WEB888_ADDRESS" | grep -Eq '^[A-Za-z0-9][A-Za-z0-9.-]*$'; then
+        echo "ERROR: WEB888_ADDRESS=$WEB888_ADDRESS is not an address or host name. Nothing was written." >&2
         exit 1
     fi
     echo "Initializing config directory from templates ($FRONTEND)..."
@@ -61,6 +69,10 @@ if [ ! -f "$DEFAULT_CONFIG" ]; then
     if [ "$FRONTEND" = hl2 ] && [ -n "${HL2_ADDRESS:-}" ]; then
         sed -i "s|^#address = [^ ]*|address = $HL2_ADDRESS|" "$DEFAULT_CONFIG.new"
         echo "HL2 address $HL2_ADDRESS"
+    fi
+    if [ "$FRONTEND" = web888 ] && [ -n "${WEB888_ADDRESS:-}" ]; then
+        sed -i "s|^address = .*|address = $WEB888_ADDRESS|" "$DEFAULT_CONFIG.new"
+        echo "Web-888 address $WEB888_ADDRESS"
     fi
     mv "$DEFAULT_CONFIG.new" "$DEFAULT_CONFIG"
     echo "Config directory initialized with the $FRONTEND ubersdr configuration"
