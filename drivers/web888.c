@@ -60,7 +60,8 @@ void capture_note(struct frontend *frontend, int64_t arrival_ns, uint64_t sample
 #define WORDS 357
 #define DGRAM (36 + 4 * WORDS)
 #define SLOTS 32768                                     /* 0.43 s of datagrams */
-#define BATCH 64
+#define BATCH 128                                       /* datagrams a read, at most */
+#define COLLECT_US 300                                  /* between reads: ~24 datagrams arrive */
 
 static char const *Web888_keys[] = { "address", "description", "device", "gaincal", "half", "latency", "library", "port", "rcvbuf", "samprate", NULL };
 
@@ -159,6 +160,9 @@ static void *rx_thread(void *arg)
         }
         atomic_store_explicit(&W.head, h + (uint64_t) g, memory_order_release);
         W.last_ns = now_ns(CLOCK_MONOTONIC);
+        /* Let some datagrams collect: without this it woke for every 3, 26,000 times a second, and took half as much CPU again
+           (Raspberry Pi 5). The kernel stamps each as it arrives, so their times stay right. After a full read, straight on. */
+        if (g < BATCH) usleep(COLLECT_US);
     }
     return NULL;
 }
